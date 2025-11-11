@@ -1,60 +1,47 @@
-var createError = require('http-errors');
-var express = require('express');
-var path = require('path');
-var cookieParser = require('cookie-parser');
-var logger = require('morgan');
+// ✅ Import core packages
+require('dotenv').config(); // Load .env variables (e.g. JWT_SECRET, PORT)
+const express = require('express');
+const path = require('path');
+const logger = require('morgan');
 
-let flash = require('express-flash');
-let session = require('express-session');
-let mysql = require('mysql');
-let connection = require('./lib/db'); // ✅ DB connection
+// ✅ Create express app
+const app = express();
 
-var indexRouter = require('./routes/index');
-var usersRouter = require('./routes/users');
-var cus_data = require('./routes/cus_data'); // ✅ Correct router variable
+// ✅ Middleware
+app.use(logger('dev'));        // Log all HTTP requests to console
+app.use(express.json());       // Parse JSON bodies
+app.use(express.urlencoded({ extended: true })); // Parse URL-encoded data
 
-var app = express();
+// ✅ Allow CORS (optional, useful if your frontend runs on a different port)
+const cors = require('cors');
+app.use(cors());
 
-// ✅ View engine setup
-app.set('views', path.join(__dirname, 'views'));
-app.set('view engine', 'ejs');
+// ✅ Import routes
+const customerRoutes = require('./routes/cus_data');
+const authRoutes = require('./routes/login');
+const userRoutes = require('./routes/users');
 
-// ✅ Middlewares
-app.use(logger('dev'));
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-app.use(cookieParser());
-app.use(express.static(path.join(__dirname, 'public')));
-
-app.use(session({
-  cookie: { maxAge: 60000 },
-  store: new session.MemoryStore(),
-  saveUninitialized: true,
-  resave: true,
-  secret: 'secret'
-}));
-
-app.use(flash());
+// ✅ Base routes
+app.use('/api/customers', customerRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 
 
+// ✅ Root endpoint (optional)
+app.get('/', (req, res) => {
+  res.json({ message: '🚀 Insee Finance Backend is running!' });
+});
 
-// ✅ Routes
-app.use('/', indexRouter);
-app.use('/users', usersRouter);
-app.use('/api/cus_data', cus_data); // ✅ Fixed route
-
-// ✅ 404 error handler
-app.use(function (req, res, next) {
-  next(createError(404));
+// ✅ 404 handler (Not Found)
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not Found' });
 });
 
 // ✅ Global error handler
-app.use(function (err, req, res, next) {
-  res.locals.message = err.message;
-  res.locals.error = req.app.get('env') === 'development' ? err : {};
-
-  res.status(err.status || 500);
-  res.render('error');
+app.use((err, req, res, next) => {
+  console.error('🔥 Global Error:', err.stack);
+  res.status(err.status || 500).json({ error: err.message || 'Internal Server Error' });
 });
 
+// ✅ Export app (required by bin/www or server.js)
 module.exports = app;
